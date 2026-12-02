@@ -1,0 +1,13 @@
+{
+  "name": "doch-patuach",
+  "version": "1.1.0",
+  "description": "דוח פתוח: הכוונה לדוח רווחי הון מברוקר זר. כלי סטטי שרץ בדפדפן.",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "start": "npx --yes http-server -c-1 -p 8080 .",
+    "update-rates": "node scripts/update-rates.mjs"
+  },
+  "engines": { "node": ">=18" }
+}
