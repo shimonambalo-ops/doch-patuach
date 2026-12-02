@@ -7,6 +7,7 @@
   var KEY = 'dochpatuach.v1';
 
   function dTxt(x) { var p = String(x || '').split('-'); return p.length === 3 ? (+p[2]) + '.' + (+p[1]) + '.' + p[0] : ''; }
+  var PREVIEW_ROWS = 15;
   var KIND = { BUY: 'קנייה', SELL: 'מכירה', DIV: 'דיבידנד', WHT: 'מס שנוכה בחו"ל' };
   var BROKERS = [
     { id: 'ibkr', label: 'Interactive Brokers', note: 'דוח פעילות CSV' },
@@ -49,7 +50,7 @@
   ];
 
   var S = load() || fresh();
-  var view = { sel: -1, open: {}, filter: 'all', q: '', limit: 300, toast: '', mapFor: null, confirmReset: false, limits: false, limitFocus: null };
+  var view = { sel: -1, open: {}, filter: 'all', q: '', showAll: false, toast: '', mapFor: null, confirmReset: false, limits: false, limitFocus: null };
 
   function fresh() { return { v: 1, broker: 'ibkr', files: [], txns: [], manualRates: {}, year: null, carryIn: 0, checks: {}, surtax: false, nextManual: 1, fifo: 'account' }; }
   function load() {
@@ -433,7 +434,7 @@
     var q = view.q.trim().toUpperCase();
     var rows = all.filter(function (t) { return (view.filter === 'all' || t.kind === view.filter) && (!q || t.symbol.toUpperCase().indexOf(q) >= 0); })
       .sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : a.order - b.order; });
-    var shown = rows.slice(0, view.limit);
+    var shown = view.showAll ? rows : rows.slice(0, PREVIEW_ROWS);
     var issues = gapNote(res, curYear(res));
     if (res.issues.length) {
       issues += '<div class="note"><strong>חסרות קניות.</strong> נמכרו מניות שאין בקבצים את הקנייה שלהן, ולכן אין להן עלות (כלל כ-8). העלה את הדוח של שנת הקנייה, או הוסף את הקנייה ידנית למטה.<ul style="margin:8px 0 0;padding-inline-start:20px">' +
@@ -443,12 +444,12 @@
       issues += '<div class="note"><strong>חסרים שערי דולר.</strong> לתאריכים האלה אין שער בטבלה (כלל כ-3). אפשר למצוא אותם באתר בנק ישראל ולהזין כאן.' + why('rates') + '<div class="grid" style="padding:12px 0 0">' +
         res.missingRates.map(function (dt) { return '<label class="f">' + d(dt) + '<input type="number" class="num" step="0.001" min="1" max="10" inputmode="decimal" data-act="rate" data-date="' + dt + '" value="' + (S.manualRates[dt] || '') + '" placeholder="למשל 3.650"></label>'; }).join('') + '</div></div>';
     }
-    var table = '<div class="tablebox"><table class="t"><thead><tr><th>לכלול</th><th>תאריך</th><th>פעולה</th><th>נייר</th><th class="e">כמות</th><th class="e">מחיר</th><th class="e">עמלה</th><th class="e">סכום</th><th>מקור</th></tr></thead><tbody>' +
+    var table = '<div class="tablebox' + (view.showAll && rows.length > PREVIEW_ROWS ? ' tall' : '') + '" id="txtable"><table class="t"><thead><tr><th>לכלול</th><th>תאריך</th><th>פעולה</th><th>נייר</th><th class="e">כמות</th><th class="e">מחיר</th><th class="e">עמלה</th><th class="e">סכום</th><th>מקור</th></tr></thead><tbody>' +
       shown.map(function (t) {
         var off = t.excluded || t.dup;
         var tags = (t.dup ? ' <span class="tag w">כפילות</span>' : '') + (t.manual ? ' <span class="tag p">ידני</span>' : '') + (t.mult > 1 ? ' <span class="tag p">אופציה ×' + t.mult + '</span>' : '') + (/unsupported/.test(t.note) ? ' <span class="tag w">לא נתמך</span>' : '');
         return '<tr class="' + (off ? 'off' : '') + '"><td><input type="checkbox" aria-label="לכלול את השורה" data-act="toggle" data-id="' + esc(t.id) + '"' + (t.excluded ? '' : ' checked') + (t.dup ? ' disabled' : '') + ' style="width:20px;height:20px;accent-color:var(--primary)"></td><td class="num">' + d(t.date) + '</td><td>' + KIND[t.kind] + tags + '</td><td class="mono"><bdi>' + esc(t.symbol) + '</bdi></td><td class="e num">' + (t.qty ? qtyf(t.qty) : '') + '</td><td class="e num">' + (t.price ? usd(t.price) : '') + '</td><td class="e num">' + (t.comm ? usd(t.comm) : '') + '</td><td class="e num">' + (t.amount ? usd(t.amount) : '') + '</td><td class="small muted">' + (t.manual ? '<button class="lnk" data-act="rm-manual" data-id="' + esc(t.id) + '">מחיקה</button>' : '<bdi>' + esc(t.src) + '</bdi>') + '</td></tr>';
-      }).join('') + '</tbody></table></div>' + (rows.length > view.limit ? '<div style="margin-top:12px"><button class="btn2" data-act="more">להציג עוד ' + Math.min(300, rows.length - view.limit) + ' שורות</button></div>' : '');
+      }).join('') + '</tbody></table></div>' + (rows.length > PREVIEW_ROWS ? '<div class="morebar"><span class="small muted">' + (view.showAll ? 'מוצגות כל ' + rows.length + ' השורות' : 'מוצגות ' + PREVIEW_ROWS + ' מתוך ' + rows.length + ' שורות') + '</span><button class="btn2" data-act="more" aria-controls="txtable" aria-expanded="' + view.showAll + '">' + (view.showAll ? 'להציג רק ' + PREVIEW_ROWS + ' שורות' : 'להציג את כל ' + rows.length + ' השורות') + '</button></div>' : '');
     var filters = '<div style="display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;margin:24px 0 12px"><label class="f">סוג<select data-act="filter">' + [['all', 'הכל'], ['BUY', 'קניות'], ['SELL', 'מכירות'], ['DIV', 'דיבידנדים'], ['WHT', 'מס שנוכה']].map(function (o) { return '<option value="' + o[0] + '"' + (view.filter === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label><label class="f">חיפוש נייר<input type="text" id="q" data-act="q" value="' + esc(view.q) + '" placeholder="למשל AAPL" dir="ltr" style="width:160px"></label><span class="small muted" style="padding-bottom:12px">' + rows.length + ' שורות</span></div>';
     var add = '<details class="add" id="add"' + (view.prefill ? ' open' : '') + '><summary>הוספת עסקה ידנית</summary><div class="grid">' +
       '<label class="f">פעולה<select id="m-kind">' + Object.keys(KIND).map(function (k) { return '<option value="' + k + '"' + (k === 'BUY' ? ' selected' : '') + '>' + KIND[k] + '</option>'; }).join('') + '</select></label>' +
@@ -600,7 +601,9 @@
     if (view.limits) html += viewLimits();
     if (view.toast) html += '<div class="toast" role="status">' + esc(view.toast) + '</div>';
     if (view.modal) html += '<div class="modal" role="dialog" aria-modal="true"><div><p style="margin:0 0 12px;font-weight:600">' + esc(view.modal.title) + '</p><textarea readonly>' + esc(view.modal.text) + '</textarea><div style="display:flex;gap:16px;margin-top:12px"><button class="btn" data-act="copy">העתקה</button><button class="btn2" data-act="close-modal">סגירה</button></div></div></div>';
+    var tbOld = document.getElementById('txtable'), tbTop = tbOld ? tbOld.scrollTop : 0;
     document.getElementById('app').innerHTML = html;
+    var tbNew = document.getElementById('txtable'); if (tbNew && tbTop) tbNew.scrollTop = tbTop;
     if (fid) { var el = document.getElementById(fid); if (el) { el.focus(); try { if (pos !== null) el.setSelectionRange(pos, pos); } catch (e) { } } }
     if (view.limits) {
       var dr = document.getElementById('drawer');
@@ -636,7 +639,7 @@
     else if (a === 'edit-map') { view.mapFor = el.getAttribute('data-name'); render(); }
     else if (a === 'apply-map') { applyMapping(el.getAttribute('data-name')); }
     else if (a === 'need-file') { e.preventDefault(); toast('קודם מעלים לפחות קובץ אחד.'); }
-    else if (a === 'more') { view.limit += 300; render(); }
+    else if (a === 'more') { view.showAll = !view.showAll; render(); if (!view.showAll) { var tb = document.getElementById('txtable'); if (tb) tb.scrollIntoView({ block: 'nearest' }); } }
     else if (a === 'rm-manual') { var id = el.getAttribute('data-id'); S.txns = S.txns.filter(function (t) { return t.id !== id; }); save(); render(); toast('העסקה נמחקה.'); }
     else if (a === 'prefill') { view.prefill = { sym: el.getAttribute('data-sym'), qty: el.getAttribute('data-qty'), acct: el.getAttribute('data-acct') }; render(); var m = document.getElementById('m-date'); if (m) m.focus(); }
     else if (a === 'add-manual') { addManual(); }
@@ -663,7 +666,7 @@
     if (a === 'map-sheet') { pickSheet(el.getAttribute('data-name'), parseInt(el.value, 10)); return; }
     if (a === 'toggle') { var t = S.txns.find(function (x) { return x.id === el.getAttribute('data-id'); }); if (t) { t.excluded = !el.checked; save(); render(); } }
     else if (a === 'rate') { var v = parseFloat(el.value); var dt = el.getAttribute('data-date'); if (v > 1 && v < 10) S.manualRates[dt] = v; else delete S.manualRates[dt]; save(); render(); }
-    else if (a === 'filter') { view.filter = el.value; view.limit = 300; render(); }
+    else if (a === 'filter') { view.filter = el.value; view.showAll = false; render(); }
     else if (a === 'year') { S.year = el.value; view.sel = -1; view.open = {}; save(); render(); }
     else if (a === 'carry') { S.carryIn = Math.max(0, parseFloat(el.value) || 0); save(); render(); }
     else if (a === 'surtax') { S.surtax = el.checked; save(); render(); }
@@ -672,7 +675,7 @@
 
   var qTimer = null;
   document.addEventListener('input', function (e) {
-    if (e.target.getAttribute('data-act') === 'q') { var v = e.target.value; clearTimeout(qTimer); qTimer = setTimeout(function () { view.q = v; view.limit = 300; render(); }, 200); }
+    if (e.target.getAttribute('data-act') === 'q') { var v = e.target.value; clearTimeout(qTimer); qTimer = setTimeout(function () { view.q = v; view.showAll = false; render(); }, 200); }
   });
 
   function addManual() {

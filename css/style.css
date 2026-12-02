@@ -187,3 +187,8 @@ details.lim summary .tag + *{margin:0}
   main.page{padding:0}
   .sheet{border:0;padding:0}
 }
+
+/* טבלת העסקאות: 15 שורות כברירת מחדל, וכשמציגים הכל הטבלה נגללת בתוך עצמה עם כותרת קבועה */
+.tablebox.tall{max-height:70vh;overflow:auto;border-bottom:1px solid var(--rule)}
+.tablebox.tall table.t thead th{position:sticky;top:0;background:var(--paper);z-index:1;box-shadow:inset 0 -2px 0 var(--ink)}
+.morebar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;padding:8px 0;border-top:1px solid var(--rule2)}
